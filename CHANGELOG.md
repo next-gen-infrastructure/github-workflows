@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/next-gen-infrastructure/github-workflows/compare/v1.2.0...v1.3.0) (2026-11-28)
+
+
+### Features
+
+* **docker-build:** build on a remote BuildKit when builder-endpoint is set ([6d34ab3](https://github.com/next-gen-infrastructure/github-workflows/commit/6d34ab3326142c4eae720268c5165b5597849abd))
+* **docker-build:** pick the runner's BUILDKIT_HOST and fall back when it is down ([3bd0d60](https://github.com/next-gen-infrastructure/github-workflows/commit/3bd0d60c2c0fad3d7fc70418b760a6c00dce2cbd))
+
 ## [1.2.0](https://github.com/next-gen-infrastructure/github-workflows/compare/v1.1.0...v1.2.0) (2026-11-27)
 
 

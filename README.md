@@ -228,6 +228,13 @@ environment, and pass that environment's name as `environment`. The build receiv
 file leaves `environment` unset. If the named environment has no `BUILD_ENV_FILE`, the build runs without
 it.
 
+**Remote builder (`builder-endpoint`).** By default the build runs in the runner's own Docker and caches layers in
+the GitHub Actions cache, which takes about a minute to export for a mid-size image and holds 10 GB per repo.
+With `builder-endpoint: tcp://buildkitd:1234` the build runs on a BuildKit daemon the runner can reach (for
+example one pod per node of a self-hosted runner cluster) and the layers, base images and cache mounts stay
+there between builds, so the GitHub cache is not used. The `siblings` and `git-mirrors` contexts and the build
+secret file reach the builder as usual. Leave it empty to keep the default.
+
 ## GHCR cleanup
 
 [`ghcr-cleanup`](.github/actions/ghcr-cleanup/action.yml) is an action, not a workflow. It keeps the

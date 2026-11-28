@@ -230,10 +230,11 @@ it.
 
 **Remote builder (`builder-endpoint`).** By default the build runs in the runner's own Docker and caches layers in
 the GitHub Actions cache, which takes about a minute to export for a mid-size image and holds 10 GB per repo.
-With `builder-endpoint: tcp://buildkitd:1234` the build runs on a BuildKit daemon the runner can reach (for
-example one pod per node of a self-hosted runner cluster) and the layers, base images and cache mounts stay
-there between builds, so the GitHub cache is not used. The `siblings` and `git-mirrors` contexts and the build
-secret file reach the builder as usual. Leave it empty to keep the default.
+A self-hosted runner fleet can run a BuildKit daemon and announce it with `BUILDKIT_HOST=tcp://buildkitd:1234` in
+the runner's environment (or a caller passes `builder-endpoint`, which wins). The build then runs on that daemon, and
+the layers, base images and cache mounts stay there between builds, so the GitHub cache is not used. The `siblings`
+and `git-mirrors` contexts and the build secret file reach the builder as usual. Without a builder, or when it does
+not answer, the build falls back to the runner's Docker with the GitHub cache and prints a warning.
 
 ## GHCR cleanup
 

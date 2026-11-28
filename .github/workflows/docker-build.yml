@@ -100,8 +100,9 @@ on:
         type: string
         default: ""
         description: >
-          Address of a remote BuildKit daemon, e.g. tcp://buildkitd:1234. When set, the build runs there and its cache
-          stays on the builder, so the GitHub Actions cache is not used. When empty, the build runs in the runner's own
+          Address of a remote BuildKit daemon, e.g. tcp://buildkitd:1234. Empty uses the runner's BUILDKIT_HOST when it
+          has one. With a builder the build runs there and its cache stays on the builder, so the GitHub Actions cache
+          is not used. Without one, or when it does not answer (a warning says so), the build runs in the runner's own
           Docker with the GitHub Actions cache.
       environment:
         type: string
@@ -220,10 +221,30 @@ jobs:
           token: ${{ steps.deps-token.outputs.token }}
           mirror-dir: ${{ runner.temp }}/git-mirrors
 
+      # A self-hosted runner fleet can announce its builder with BUILDKIT_HOST in the runner's environment, which a step's
+      # shell sees but a workflow expression does not. The input wins over it. A builder that does not answer must not
+      # block a deploy, so the build falls back to the runner's Docker.
+      - name: Pick the builder
+        id: builder
+        env:
+          INPUT_ENDPOINT: ${{ inputs.builder-endpoint }}
+        run: |
+          endpoint="${INPUT_ENDPOINT:-${BUILDKIT_HOST:-}}"
+          if [[ "$endpoint" == tcp://* ]]; then
+            hostport="${endpoint#tcp://}"
+            if timeout 5 bash -c "exec 3<>/dev/tcp/${hostport%:*}/${hostport##*:}" 2>/dev/null; then
+              echo "::notice::Building on the remote builder $endpoint"
+            else
+              echo "::warning::The builder $endpoint does not answer, building with the runner's Docker and the GitHub Actions cache"
+              endpoint=""
+            fi
+          fi
+          echo "endpoint=$endpoint" >> "$GITHUB_OUTPUT"
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
-          driver: ${{ inputs.builder-endpoint != '' && 'remote' || 'docker-container' }}
-          endpoint: ${{ inputs.builder-endpoint }}
+          driver: ${{ steps.builder.outputs.endpoint != '' && 'remote' || 'docker-container' }}
+          endpoint: ${{ steps.builder.outputs.endpoint }}
 
       - name: Log in to ghcr.io
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -283,8 +304,8 @@ jobs:
           sbom: ${{ inputs.sbom }}
           # GitHub Actions cache, one scope per image. 10 GB per repo, oldest entries evicted first. Not used with a
           # remote builder, which keeps its own cache.
-          cache-from: ${{ inputs.builder-endpoint == '' && format('type=gha,scope={0}', inputs.image-name) || '' }}
-          cache-to: ${{ inputs.builder-endpoint == '' && format('type=gha,scope={0},mode=max', inputs.image-name) || '' }}
+          cache-from: ${{ steps.builder.outputs.endpoint == '' && format('type=gha,scope={0}', inputs.image-name) || '' }}
+          cache-to: ${{ steps.builder.outputs.endpoint == '' && format('type=gha,scope={0},mode=max', inputs.image-name) || '' }}
 
       - name: Summary
         if: steps.target.outputs.mode != 'pr'
